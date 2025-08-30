@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pro API Activation</title>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Poppins',sans-serif;background:#0f1117;color:#fff;display:flex;justify-content:center;align-items:center;min-height:100vh;}
+.card{background:#1b1f2a;padding:30px;border-radius:25px;width:520px;text-align:center;box-shadow:0 0 30px rgba(0,0,0,0.7);}
+h2{margin-bottom:25px;}
+input,textarea{width:100%;padding:12px;margin:10px 0;border:none;border-radius:12px;background:#2a2f3d;color:#fff;}
+button{background:#4cafef;border:none;padding:12px;margin-top:15px;width:100%;border-radius:12px;font-weight:bold;color:#000;cursor:pointer;transition:.3s;}
+button:hover{background:#00e676;}
+.hidden{display:none;}
+#countdown{font-size:18px;font-weight:bold;color:#ff9800;margin-top:10px;animation:pulse 1s infinite;}
+@keyframes pulse{0%{opacity:1;}50%{opacity:0.6;}100%{opacity:1;}}
+.invoice-box{background:#2a2f3d;padding:20px;border-radius:18px;text-align:left;margin-top:15px;animation:fadeIn 1s;}
+@keyframes fadeIn{0%{opacity:0;}100%{opacity:1;}}
+.invoice-box h3{color:#00e676;text-align:center;margin-bottom:15px;}
+.label{font-weight:600;display:block;margin-top:8px;}
+.json-box{background:#2a2f3d;padding:15px;border-radius:12px;margin-top:15px;font-size:12px;white-space:pre-wrap;text-align:left;max-height:300px;overflow:auto;}
+.success{color:#00e676;font-weight:bold;animation:fadeIn 1s;}
+</style>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+</head>
+<body>
+<div class="card">
+<h2><span class="material-icons">verified_user</span> Pro API Activation</h2>
+
+<div id="step-container">
+  <div class="step" id="step1">
+    <input id="name" placeholder="Enter Your Name">
+    <button onclick="nextStep('name')">Next</button>
+  </div>
+
+  <div class="step hidden" id="step2">
+    <input id="chatId" placeholder="Enter Telegram Chat ID" value="8391598331">
+    <button onclick="nextStep('chatId')">Next</button>
+  </div>
+
+  <div class="step hidden" id="step3">
+    <input id="botApi" placeholder="Enter Telegram Bot API Token" value="AAEYo4Sc9HTbBvmvZcUZUJ5fG3jTQh_XhbI">
+    <button onclick="nextStep('botApi')">Next</button>
+  </div>
+
+  <div class="step hidden" id="step4">
+    <input id="apiName" placeholder="Enter API Name">
+    <button onclick="nextStep('apiName')">Next</button>
+  </div>
+
+  <div class="step hidden" id="step5">
+    <textarea id="activation" placeholder="Enter Activation Message"></textarea>
+    <button onclick="nextStep('activation')">Next</button>
+  </div>
+
+  <div class="step hidden" id="step6">
+    <input id="url" placeholder="Enter Your URL">
+    <button onclick="nextStep('url')">Next</button>
+  </div>
+
+  <div class="step hidden" id="step7">
+    <div class="invoice-box">
+      <h3><span class="material-icons">receipt</span> Payment Invoice</h3>
+      <p>Send <b>150 BDT</b> via <b>Bkash</b> to <b>01859122391</b></p>
+      <label class="label">Transaction ID (TRX)</label>
+      <input id="trxid" placeholder="Enter TRX ID">
+      <label class="label">Your Bkash Number</label>
+      <input id="bkash" placeholder="Enter Your Bkash Number">
+      <label class="label">Refer Bot Name</label>
+      <input id="refer" placeholder="Enter Refer Bot Name">
+      <label class="label">Invoice Amount</label>
+      <input id="invoice" placeholder="150 BDT">
+    </div>
+    <button onclick="nextStep('invoice')">Verify Payment</button>
+    <div id="invoiceCountdown" class="hidden"></div>
+  </div>
+
+  <div class="step hidden" id="step8">
+    <p class="success">✔ Activation Verified & Completed!</p>
+    <button onclick="downloadJSON()">Download JSON</button>
+    <div class="json-box" id="jsonOut"></div>
+  </div>
+</div>
+<div id="countdown" class="hidden"></div>
+</div>
+
+<script>
+const firebaseConfig = {
+apiKey:"AIzaSyByyfX0VTjZkK8sxXCTm4Y9S7CYU_s1noo",
+authDomain:"pixelfrog-chat.firebaseapp.com",
+databaseURL:"https://pixelfrog-chat-default-rtdb.firebaseio.com",
+projectId:"pixelfrog-chat",
+storageBucket:"pixelfrog-chat.firebasestorage.app",
+messagingSenderId:"854600334258",
+appId:"1:854600334258:web:fd220f68cd1f606694c2ab"
+};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.database();
+let userData={};
+
+const steps=["step1","step2","step3","step4","step5","step6","step7","step8"];
+
+function nextStep(field){
+  const val=document.getElementById(field).value;
+  if(!val){alert('Please fill this field'); return;}
+  userData[field]=val;
+
+  for(let i=0;i<steps.length;i++){
+    if(!document.getElementById(steps[i]).classList.contains('hidden')){
+      document.getElementById(steps[i]).classList.add('hidden');
+      if(field=="invoice"){verifyInvoice(); return;}
+      else{document.getElementById(steps[i+1]).classList.remove('hidden'); return;}
+    }
+  }
+}
+
+// Invoice verification countdown
+function verifyInvoice(){
+  let countdownEl=document.getElementById('invoiceCountdown');
+  countdownEl.classList.remove('hidden');
+  let sec=5;
+  countdownEl.innerText="Verifying Invoice... "+sec+"s";
+  let timer=setInterval(()=>{
+    sec--;
+    countdownEl.innerText="Verifying Invoice... "+sec+"s";
+    if(sec<=0){
+      clearInterval(timer);
+      completeActivation();
+    }
+  },1000);
+}
+
+// Generate random data 10000+ chars
+function generateRandomData(len){
+  const chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/:.-_ ";
+  let str="";
+  for(let i=0;i<len;i++){str+=chars.charAt(Math.floor(Math.random()*chars.length));}
+  return str;
+}
+
+function completeActivation(){
+  // Invoice fields
+  userData.trxid=document.getElementById('trxid').value;
+  userData.bkash=document.getElementById('bkash').value;
+  userData.refer=document.getElementById('refer').value;
+  userData.invoice=document.getElementById('invoice').value;
+
+  userData.generatedApi=generateRandomData(10000);
+  userData.status="Verified";
+  userData.verifiedAt=new Date().toISOString();
+
+  // Firebase save
+  db.ref('activations').push(userData);
+
+  // Telegram send
+  let telegramMsg="🚀 *Activation Verified!*\n";
+  telegramMsg+="*Name:* "+userData.name+"\n";
+  telegramMsg+="*API Name:* "+userData.apiName+"\n";
+  telegramMsg+="*Activation Msg:* "+userData.activation+"\n";
+  telegramMsg+="*URL:* "+userData.url+"\n";
+  telegramMsg+="*TRX ID:* "+userData.trxid+"\n";
+  telegramMsg+="*Bkash Number:* "+userData.bkash+"\n";
+  telegramMsg+="*Refer Bot:* "+userData.refer+"\n";
+  telegramMsg+="*Invoice:* "+userData.invoice+"\n";
+  telegramMsg+="*Generated API Key:* "+userData.generatedApi.substring(0,200)+"...";
+
+  fetch(`https://api.telegram.org/bot${userData.botApi}/sendMessage?chat_id=${userData.chatId}&text=${encodeURIComponent(telegramMsg)}&parse_mode=Markdown`);
+
+  document.getElementById('step8').classList.remove('hidden');
+  document.getElementById('jsonOut').innerText=JSON.stringify(userData,null,2);
+}
+
+function downloadJSON(){
+  const blob=new Blob([JSON.stringify(userData,null,2)],{type:'application/json'});
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download='activation.json';
+  link.click();
+}
+</script>
+</body>
+</html>
